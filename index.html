@@ -31,12 +31,12 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + REDIRECIONAMENTO INTELIGENTE        -->
+    <!-- 3. ONESIGNAL SDK V16 + REDIRECIONAMENTO GARANTIDO          -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // Altere para o link final real
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // ALTERE PARA O LINK DE DESTINO REAL!
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -45,18 +45,12 @@
             title: "Deseja receber notificações?",
             subtitle: "Ative os avisos para acompanhar atualizações e novidades.",
             btnAllow: "Permitir notificações",
-            btnSkip: "Agora não",
-            slideMsg: "Deseja receber notificações deste site?",
-            slideAccept: "Permitir",
-            slideCancel: "Agora não"
+            btnSkip: "Agora não"
         } : {
             title: "Would you like to receive notifications?",
             subtitle: "Enable alerts to stay updated with the latest news.",
             btnAllow: "Allow notifications",
-            btnSkip: "Not now",
-            slideMsg: "Would you like to receive notifications from this site?",
-            slideAccept: "Allow",
-            slideCancel: "Not now"
+            btnSkip: "Not now"
         };
 
         let jaRedirecionou = false;
@@ -67,51 +61,47 @@
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Se o navegador não suporta ou o usuário já respondeu antes, redireciona imediatamente
+        // Se o navegador não suporta ou o usuário já decidiu antes, redireciona imediatamente
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
 
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
-            await OneSignal.init({
-                appId: ONESIGNAL_APP_ID,
-                serviceWorkerParam: { scope: "/SuperSlot/" },
-                serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js",
-                promptOptions: {
-                    slidedown: {
-                        prompts: [
-                            {
-                                type: "push",
-                                autoPrompt: true,
-                                text: {
-                                    actionMessage: TEXTOS.slideMsg,
-                                    acceptButton: TEXTOS.slideAccept,
-                                    cancelButton: TEXTOS.slideCancel
-                                },
-                                delay: {
-                                    pageViews: 1,
-                                    timeDelay: 1
-                                }
-                            }
-                        ]
-                    }
-                }
-            });
+            try {
+                await OneSignal.init({
+                    appId: ONESIGNAL_APP_ID,
+                    serviceWorkerParam: { scope: "/SuperSlot/" },
+                    serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
+                });
 
-            OneSignal.Notifications.addEventListener("permissionChange", function() {
-                redirecionar();
-            });
-
-            // Redireciona automaticamente caso o usuário não interaja em 9 segundos
-            setTimeout(redirecionar, 9000);
+                OneSignal.Notifications.addEventListener("permissionChange", function() {
+                    redirecionar();
+                });
+            } catch (e) {
+                console.error("Erro ao iniciar OneSignal:", e);
+            }
         });
 
-        function pedirManualmente() {
-            if (window.OneSignal && OneSignal.Slidedown) {
-                OneSignal.Slidedown.promptPush({ force: true });
-            } else if ("Notification" in window) {
-                Notification.requestPermission().then(redirecionar).catch(redirecionar);
+        async function pedirManualmente() {
+            const btn = document.getElementById("ui-allow");
+            btn.disabled = true;
+
+            try {
+                if ("Notification" in window) {
+                    // Dispara o popup nativo do navegador imediatamente
+                    const permission = await Notification.requestPermission();
+
+                    // Se aceitou e o OneSignal já carregou, garante o vínculo da inscrição
+                    if (permission === "granted" && window.OneSignal && OneSignal.User) {
+                        await OneSignal.User.PushSubscription.optIn();
+                    }
+                }
+            } catch (err) {
+                console.error("Erro na permissão:", err);
+            } finally {
+                // Redireciona logo após o usuário responder (Permitir ou Bloquear)
+                setTimeout(redirecionar, 400);
             }
         }
     </script>
@@ -149,7 +139,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #e4e4e7;
+            color: #00e676;
         }
         h1 {
             font-size: 19px;
@@ -164,28 +154,45 @@
             line-height: 1.5;
             margin-bottom: 28px;
         }
+        @keyframes pulseGlow {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.65);
+            }
+            70% {
+                transform: scale(1.03);
+                box-shadow: 0 0 0 14px rgba(0, 230, 118, 0);
+            }
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(0, 230, 118, 0);
+            }
+        }
         .btn-primary {
             display: block;
             width: 100%;
-            padding: 13px 16px;
-            background-color: #fafafa;
-            color: #09090b;
-            font-weight: 600;
-            font-size: 14px;
+            padding: 14px 16px;
+            background: linear-gradient(180deg, #00e676 0%, #00c853 100%);
+            color: #052e16;
+            font-weight: 700;
+            font-size: 15px;
             border: none;
             border-radius: 12px;
             cursor: pointer;
-            transition: opacity 0.2s ease, transform 0.1s ease;
+            animation: pulseGlow 1.8s infinite;
+            transition: filter 0.2s ease;
         }
         .btn-primary:hover {
-            opacity: 0.9;
+            filter: brightness(1.08);
         }
-        .btn-primary:active {
-            transform: scale(0.99);
+        .btn-primary:disabled {
+            opacity: 0.7;
+            animation: none;
+            cursor: wait;
         }
         .btn-secondary {
             display: inline-block;
-            margin-top: 16px;
+            margin-top: 18px;
             font-size: 13px;
             color: #71717a;
             background: none;
@@ -202,7 +209,7 @@
 
     <div class="card">
         <div class="icon-wrap" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
