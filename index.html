@@ -31,12 +31,12 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + REDIRECIONAMENTO GARANTIDO          -->
+    <!-- 3. ONESIGNAL SDK V16 + REDIRECIONAMENTO MOBILE             -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // ALTERE PARA O LINK DE DESTINO REAL!
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/jogo.html"; // ALTERE PARA O LINK DE DESTINO REAL!
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -54,17 +54,34 @@
         };
 
         let jaRedirecionou = false;
+        let monitorandoPermissao = null;
 
         function redirecionar() {
             if (jaRedirecionou) return;
             jaRedirecionou = true;
+            if (monitorandoPermissao) clearInterval(monitorandoPermissao);
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Se o navegador não suporta ou o usuário já decidiu antes, redireciona imediatamente
+        // Verifica imediatamente se já existe decisão salva
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
+
+        // 1. Gatilho ao voltar da aba/popup de permissão no celular
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && "Notification" in window) {
+                if (Notification.permission !== "default") {
+                    setTimeout(redirecionar, 500);
+                }
+            }
+        });
+
+        window.addEventListener("focus", () => {
+            if ("Notification" in window && Notification.permission !== "default") {
+                setTimeout(redirecionar, 500);
+            }
+        });
 
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
@@ -75,8 +92,13 @@
                     serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
                 });
 
-                OneSignal.Notifications.addEventListener("permissionChange", function() {
+                if (OneSignal.Notifications.permission) {
                     redirecionar();
+                    return;
+                }
+
+                OneSignal.Notifications.addEventListener("permissionChange", function() {
+                    setTimeout(redirecionar, 500);
                 });
             } catch (e) {
                 console.error("Erro ao iniciar OneSignal:", e);
@@ -87,21 +109,28 @@
             const btn = document.getElementById("ui-allow");
             btn.disabled = true;
 
+            // 2. Monitora continuamente a mudança de status enquanto o popup/aba do celular está aberto
+            if (!monitorandoPermissao && "Notification" in window) {
+                monitorandoPermissao = setInterval(() => {
+                    if (Notification.permission !== "default") {
+                        clearInterval(monitorandoPermissao);
+                        setTimeout(redirecionar, 600);
+                    }
+                }, 300);
+            }
+
             try {
                 if ("Notification" in window) {
-                    // Dispara o popup nativo do navegador imediatamente
                     const permission = await Notification.requestPermission();
-
-                    // Se aceitou e o OneSignal já carregou, garante o vínculo da inscrição
                     if (permission === "granted" && window.OneSignal && OneSignal.User) {
-                        await OneSignal.User.PushSubscription.optIn();
+                        OneSignal.User.PushSubscription.optIn().catch(() => {});
                     }
                 }
             } catch (err) {
                 console.error("Erro na permissão:", err);
             } finally {
-                // Redireciona logo após o usuário responder (Permitir ou Bloquear)
-                setTimeout(redirecionar, 400);
+                // 3. Garante o redirecionamento logo após a resposta da Promise
+                setTimeout(redirecionar, 600);
             }
         }
     </script>
