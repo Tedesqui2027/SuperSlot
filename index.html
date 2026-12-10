@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!</title>
     
-    <!-- ========================================================== -->
-    <!-- 1. META TAGS PARA COMPARTILHAMENTO (WHATSAPP, REDES, ETC)  -->
-    <!-- ========================================================== -->
+    <!-- META TAGS DE COMPARTILHAMENTO -->
     <meta property="og:title" content="𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!">
     <meta property="og:description" content="𝗝𝗢𝗚𝗨𝗘 𝗘 𝗚𝗔𝗡𝗛𝗘 𝗔𝗚𝗢𝗥𝗔!!! 💰💰💰🤑">
     <meta property="og:image" content="https://tedesqui2027.github.io/SuperSlot/imagem-share.jpg">
@@ -19,9 +17,7 @@
     <meta name="twitter:description" content="𝗝𝗢𝗚𝗨𝗘 𝗘 𝗚𝗔𝗡𝗛𝗘 𝗔𝗚𝗢𝗥𝗔!!! 💰💰💰🤑">
     <meta name="twitter:image" content="https://tedesqui2027.github.io/SuperSlot/imagem-share.jpg">
 
-    <!-- ========================================================== -->
-    <!-- 2. GOOGLE ANALYTICS (RASTREAMENTO DE ACESSOS)              -->
-    <!-- ========================================================== -->
+    <!-- GOOGLE ANALYTICS -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-702Q7N6K9F"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
@@ -30,14 +26,10 @@
         gtag('config', 'G-702Q7N6K9F');
     </script>
 
-    <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 (PRODUÇÃO + SAFARI WEB ID)            -->
-    <!-- ========================================================== -->
+    <!-- ONESIGNAL SDK V16 (PADRÃO IDÊNTICO AO PROJETO FUNCIONAL) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
-        const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const SAFARI_WEB_ID    = "web.onesignal.auto.3431b9a6-8377-4186-9b23-bf65dbb4a731";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
+        const DESTINO_FINAL = "https://tedesqui.github.io/SuperSlot/";
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -57,84 +49,57 @@
         };
 
         let jaRedirecionou = false;
-        let sdkInicializado = false;
-
         function redirecionar() {
             if (jaRedirecionou) return;
             jaRedirecionou = true;
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Se o navegador não suporta ou já houve decisão anterior, redireciona direto
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
 
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
-            try {
-                await OneSignal.init({
-                    appId: ONESIGNAL_APP_ID,
-                    safari_web_id: SAFARI_WEB_ID,
-                    serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js",
-                    serviceWorkerParam: { scope: "/SuperSlot/" },
-                    notifyButton: {
-                        enable: false
-                    }
-                });
-                sdkInicializado = true;
+            await OneSignal.init({
+                appId: "eec583ee-d4b1-4e10-a665-a73ba7dce2c8",
+                safari_web_id: "web.onesignal.auto.3431b9a6-8377-4186-9b23-bf65dbb4a731",
+                notifyButton: {
+                    enable: false,
+                },
+            });
 
-                // Redireciona assim que o OneSignal confirmar a inscrição no servidor
-                OneSignal.User.PushSubscription.addEventListener("change", function(event) {
-                    if (event.current && event.current.id && event.current.optedIn) {
-                        setTimeout(redirecionar, 1000);
-                    }
-                });
-
-                if (OneSignal.User.PushSubscription.id && OneSignal.User.PushSubscription.optedIn) {
-                    setTimeout(redirecionar, 600);
+            OneSignal.User.PushSubscription.addEventListener("change", function(event) {
+                if (event.current && event.current.optedIn) {
+                    setTimeout(redirecionar, 1200);
                 }
-            } catch (e) {
-                console.error("Erro OneSignal.init:", e);
-            }
+            });
         });
 
-        async function pedirManualmente() {
+        let promptShown = false;
+        function pedirManualmente() {
             const btn = document.getElementById("ui-allow");
             btn.disabled = true;
             btn.textContent = TEXTOS.btnLoading;
 
-            // Trava máxima de segurança: nunca deixa o usuário preso mais de 8 segundos
             setTimeout(redirecionar, 8000);
 
-            try {
-                if (window.OneSignal && sdkInicializado) {
-                    await window.OneSignal.Notifications.requestPermission();
-                    if (Notification.permission === "granted") {
-                        await window.OneSignal.User.PushSubscription.optIn();
+            if (!promptShown) {
+                promptShown = true;
+                window.OneSignalDeferred.push(async function(OneSignal) {
+                    try {
+                        await OneSignal.Notifications.requestPermission();
+                        if (Notification.permission === "denied") {
+                            redirecionar();
+                        } else if (Notification.permission === "granted") {
+                            setTimeout(redirecionar, 2500);
+                        }
+                    } catch (error) {
+                        console.error("Erro ao pedir permissão nativa:", error);
+                        redirecionar();
                     }
-                } else if ("Notification" in window) {
-                    await Notification.requestPermission();
-                }
-
-                if ("Notification" in window && Notification.permission === "denied") {
-                    redirecionar();
-                    return;
-                }
-
-                // Aguarda a confirmação real do ID de inscrição antes de redirecionar
-                for (let i = 0; i < 20; i++) {
-                    if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.PushSubscription.id) {
-                        setTimeout(redirecionar, 1000);
-                        return;
-                    }
-                    await new Promise(r => setTimeout(r, 300));
-                }
-            } catch (err) {
-                console.error("Erro na inscrição:", err);
+                });
             }
-
-            redirecionar();
         }
     </script>
 
