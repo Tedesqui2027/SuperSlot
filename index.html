@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!</title>
-
+    
     <!-- ========================================================== -->
     <!-- 1. META TAGS PARA COMPARTILHAMENTO (WHATSAPP, REDES, ETC)  -->
     <!-- ========================================================== -->
@@ -31,12 +31,13 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + DIAGNÓSTICO EM TEMPO REAL           -->
+    <!-- 3. ONESIGNAL SDK V16 (PRODUÇÃO + SAFARI WEB ID)            -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/";
+        const SAFARI_WEB_ID    = "web.onesignal.auto.3431b9a6-8377-4186-9b23-bf65dbb4a731";
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -58,44 +59,43 @@
         let jaRedirecionou = false;
         let sdkInicializado = false;
 
-        function logStatus(msg) {
-            const el = document.getElementById("status-log");
-            if (el) el.innerHTML += "<br>• " + msg;
-        }
-
         function redirecionar() {
             if (jaRedirecionou) return;
             jaRedirecionou = true;
             window.location.replace(DESTINO_FINAL);
         }
 
+        // Se o navegador não suporta ou já houve decisão anterior, redireciona direto
+        if (!("Notification" in window) || Notification.permission !== "default") {
+            redirecionar();
+        }
+
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
             try {
-                logStatus("Iniciando OneSignal SDK...");
                 await OneSignal.init({
                     appId: ONESIGNAL_APP_ID,
+                    safari_web_id: SAFARI_WEB_ID,
                     serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js",
-                    serviceWorkerParam: { scope: "/SuperSlot/" }
+                    serviceWorkerParam: { scope: "/SuperSlot/" },
+                    notifyButton: {
+                        enable: false
+                    }
                 });
                 sdkInicializado = true;
-                logStatus("SDK iniciado! Permissão atual: " + Notification.permission);
-                logStatus("ID atual: " + (OneSignal.User.PushSubscription.id || "nenhum"));
 
+                // Redireciona assim que o OneSignal confirmar a inscrição no servidor
                 OneSignal.User.PushSubscription.addEventListener("change", function(event) {
-                    logStatus("Evento change -> ID: " + (event.current.id || "vazio") + " | OptedIn: " + event.current.optedIn);
                     if (event.current && event.current.id && event.current.optedIn) {
-                        logStatus("SUCESSO! Redirecionando em 2s...");
-                        setTimeout(redirecionar, 2000);
+                        setTimeout(redirecionar, 1000);
                     }
                 });
 
                 if (OneSignal.User.PushSubscription.id && OneSignal.User.PushSubscription.optedIn) {
-                    logStatus("Já inscrito! Redirecionando em 1.5s...");
-                    setTimeout(redirecionar, 1500);
+                    setTimeout(redirecionar, 600);
                 }
             } catch (e) {
-                logStatus("ERRO INIT: " + (e && e.message ? e.message : String(e)));
+                console.error("Erro OneSignal.init:", e);
             }
         });
 
@@ -104,29 +104,37 @@
             btn.disabled = true;
             btn.textContent = TEXTOS.btnLoading;
 
+            // Trava máxima de segurança: nunca deixa o usuário preso mais de 8 segundos
+            setTimeout(redirecionar, 8000);
+
             try {
                 if (window.OneSignal && sdkInicializado) {
-                    logStatus("Pedindo permissão via OneSignal...");
                     await window.OneSignal.Notifications.requestPermission();
-                    logStatus("Permissão após clique: " + Notification.permission);
-
                     if (Notification.permission === "granted") {
                         await window.OneSignal.User.PushSubscription.optIn();
-                        logStatus("optIn executado. ID: " + (window.OneSignal.User.PushSubscription.id || "aguardando..."));
                     }
                 } else if ("Notification" in window) {
-                    logStatus("SDK ainda carregando, pedindo permissão nativa...");
-                    const perm = await Notification.requestPermission();
-                    logStatus("Permissão nativa: " + perm);
-                } else {
-                    logStatus("Navegador não suporta Notification API.");
+                    await Notification.requestPermission();
+                }
+
+                if ("Notification" in window && Notification.permission === "denied") {
+                    redirecionar();
+                    return;
+                }
+
+                // Aguarda a confirmação real do ID de inscrição antes de redirecionar
+                for (let i = 0; i < 20; i++) {
+                    if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.PushSubscription.id) {
+                        setTimeout(redirecionar, 1000);
+                        return;
+                    }
+                    await new Promise(r => setTimeout(r, 300));
                 }
             } catch (err) {
-                logStatus("ERRO CLIQUE: " + (err && err.message ? err.message : String(err)));
-            } finally {
-                btn.disabled = false;
-                btn.textContent = TEXTOS.btnAllow;
+                console.error("Erro na inscrição:", err);
             }
+
+            redirecionar();
         }
     </script>
 
@@ -148,15 +156,15 @@
             border: 1px solid #27272a;
             border-radius: 20px;
             padding: 36px 28px;
-            max-width: 390px;
+            max-width: 380px;
             width: 100%;
             text-align: center;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
             transform: translateY(-100px);
         }
-        @media (max-height: 620px) {
+        @media (max-height: 550px) {
             .card {
-                transform: translateY(-20px);
+                transform: translateY(-30px);
             }
         }
         .icon-wrap {
@@ -233,18 +241,6 @@
         .btn-secondary:hover {
             color: #d4d4d8;
         }
-        #status-log {
-            margin-top: 18px;
-            padding: 10px;
-            background: #18181b;
-            border: 1px solid #27272a;
-            border-radius: 8px;
-            font-size: 11px;
-            color: #d4d4d8;
-            text-align: left;
-            line-height: 1.45;
-            word-break: break-all;
-        }
     </style>
 </head>
 <body>
@@ -260,7 +256,6 @@
         <p id="ui-subtitle">Ative os avisos para acompanhar atualizações e novidades.</p>
         <button id="ui-allow" class="btn-primary" onclick="pedirManualmente()">Permitir notificações</button>
         <button id="ui-skip" class="btn-secondary" onclick="redirecionar()">Agora não</button>
-        <div id="status-log"><strong>Log em tempo real:</strong></div>
     </div>
 
     <script>
