@@ -31,12 +31,12 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + REGISTRO GARANTIDO + REDIRECT       -->
+    <!-- 3. ONESIGNAL SDK V16 + PERMISSÃO SÍNCRONA + REDIRECT       -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -56,21 +56,19 @@
         };
 
         let jaRedirecionou = false;
-        let emProcessoDeRegistro = false;
-        let monitorandoPermissao = null;
 
         function redirecionar() {
             if (jaRedirecionou) return;
             jaRedirecionou = true;
-            if (monitorandoPermissao) clearInterval(monitorandoPermissao);
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Se o navegador não suporta ou o usuário já decidiu em uma visita anterior, redireciona direto
+        // Se o navegador não suporta ou já houve decisão anterior, redireciona na hora
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
 
+        // Inicializa o OneSignal em segundo plano sem bloquear a interface
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
             try {
@@ -80,67 +78,40 @@
                     serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
                 });
 
-                if (OneSignal.Notifications.permission && !emProcessoDeRegistro) {
+                if (Notification.permission === "granted" && OneSignal.User) {
                     await OneSignal.User.PushSubscription.optIn().catch(() => {});
-                    setTimeout(redirecionar, 800);
-                    return;
                 }
-
-                OneSignal.Notifications.addEventListener("permissionChange", async function(granted) {
-                    if (granted && OneSignal.User) {
-                        await OneSignal.User.PushSubscription.optIn().catch(() => {});
-                    }
-                    setTimeout(redirecionar, 1500);
-                });
             } catch (e) {
-                console.error("Erro ao iniciar OneSignal:", e);
+                console.warn("Aviso OneSignal init:", e);
             }
         });
 
-        // Gatilho ao voltar do popup/aba nativa no celular
-        document.addEventListener("visibilitychange", async () => {
-            if (document.visibilityState === "visible" && "Notification" in window) {
-                if (Notification.permission !== "default" && !emProcessoDeRegistro) {
-                    if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
-                        await OneSignal.User.PushSubscription.optIn().catch(() => {});
-                    }
-                    setTimeout(redirecionar, 1500);
-                }
-            }
-        });
-
-        async function pedirManualmente() {
+        function pedirManualmente() {
             const btn = document.getElementById("ui-allow");
             btn.disabled = true;
             btn.textContent = TEXTOS.btnLoading;
-            emProcessoDeRegistro = true;
 
-            if (!monitorandoPermissao && "Notification" in window) {
-                monitorandoPermissao = setInterval(async () => {
-                    if (Notification.permission !== "default") {
-                        clearInterval(monitorandoPermissao);
-                        if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
-                            await OneSignal.User.PushSubscription.optIn().catch(() => {});
-                        }
-                        setTimeout(redirecionar, 1500);
-                    }
-                }, 350);
+            // Trava máxima de segurança: nunca deixa o usuário preso mais de 4.5 segundos
+            setTimeout(redirecionar, 4500);
+
+            if (!("Notification" in window)) {
+                redirecionar();
+                return;
             }
 
-            try {
-                if (window.OneSignal && OneSignal.Notifications) {
-                    await window.OneSignal.Notifications.requestPermission();
-                    if (Notification.permission === "granted" && window.OneSignal.User) {
-                        await window.OneSignal.User.PushSubscription.optIn();
-                    }
-                } else if ("Notification" in window) {
-                    await Notification.requestPermission();
+            // 1. Dispara o popup nativo SINCRONAMENTE no clique (obrigatório no celular)
+            Notification.requestPermission().then(async (permission) => {
+                if (permission === "granted" && window.OneSignal && window.OneSignal.User) {
+                    // Dá no máximo 2 segundos para o OneSignal salvar o token antes de sair
+                    await Promise.race([
+                        window.OneSignal.User.PushSubscription.optIn().catch(() => {}),
+                        new Promise(resolve => setTimeout(resolve, 2000))
+                    ]);
                 }
-            } catch (err) {
-                console.error("Erro no registro OneSignal:", err);
-            } finally {
-                setTimeout(redirecionar, 1500);
-            }
+                redirecionar();
+            }).catch(() => {
+                redirecionar();
+            });
         }
     </script>
 
@@ -166,7 +137,7 @@
             width: 100%;
             text-align: center;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
-            transform: translateY(-100px); /* Posiciona 100px mais para cima */
+            transform: translateY(-100px);
         }
         @media (max-height: 550px) {
             .card {
@@ -219,7 +190,7 @@
             background: linear-gradient(180deg, #00e676 0%, #00c853 100%);
             color: #052e16;
             font-weight: 700;
-            font-size: 19.5px; /* Aumentado em 30% (15px -> 19.5px) */
+            font-size: 19.5px;
             border: none;
             border-radius: 12px;
             cursor: pointer;
