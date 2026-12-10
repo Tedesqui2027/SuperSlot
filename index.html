@@ -31,7 +31,7 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 (CUSTOM CODE + SERVICE WORKER PATH)   -->
+    <!-- 3. ONESIGNAL SDK V16 (CUSTOM CODE + POPUP NATIVO ÚNICO)    -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
@@ -64,7 +64,7 @@
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Se o navegador não suporta ou já houve decisão anterior, redireciona na hora
+        // Se o navegador não suporta ou já houve decisão anterior, redireciona direto
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
@@ -104,17 +104,13 @@
 
             try {
                 if (window.OneSignal && sdkInicializado) {
+                    // Usa exclusivamente o fluxo nativo do OneSignal (sem chamada dupla)
                     await window.OneSignal.Notifications.requestPermission();
                     if (Notification.permission === "granted") {
                         await window.OneSignal.User.PushSubscription.optIn();
                     }
                 } else if ("Notification" in window) {
-                    const perm = await Notification.requestPermission();
-                    if (perm === "granted") {
-                        window.OneSignalDeferred.push(async function(OneSignal) {
-                            await OneSignal.User.PushSubscription.optIn();
-                        });
-                    }
+                    await Notification.requestPermission();
                 }
 
                 if ("Notification" in window && Notification.permission === "denied") {
@@ -122,6 +118,7 @@
                     return;
                 }
 
+                // Aguarda a confirmação do ID de inscrição antes de sair da página
                 for (let i = 0; i < 20; i++) {
                     if (window.OneSignal && window.OneSignal.User && window.OneSignal.User.PushSubscription.id) {
                         setTimeout(redirecionar, 800);
