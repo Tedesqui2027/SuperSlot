@@ -31,12 +31,11 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + PERMISSÃO SÍNCRONA + REDIRECT       -->
+    <!-- 3. ONESIGNAL SDK V16 (SNIPPET OFICIAL + REGISTRO GARANTIDO)-->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
-        const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL final do jogo
+        const DESTINO_FINAL = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -68,22 +67,11 @@
             redirecionar();
         }
 
-        // Inicializa o OneSignal em segundo plano sem bloquear a interface
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
-            try {
-                await OneSignal.init({
-                    appId: ONESIGNAL_APP_ID,
-                    serviceWorkerParam: { scope: "/SuperSlot/" },
-                    serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
-                });
-
-                if (Notification.permission === "granted" && OneSignal.User) {
-                    await OneSignal.User.PushSubscription.optIn().catch(() => {});
-                }
-            } catch (e) {
-                console.warn("Aviso OneSignal init:", e);
-            }
+            await OneSignal.init({
+                appId: "eec583ee-d4b1-4e10-a665-a73ba7dce2c8",
+            });
         });
 
         function pedirManualmente() {
@@ -91,24 +79,36 @@
             btn.disabled = true;
             btn.textContent = TEXTOS.btnLoading;
 
-            // Trava máxima de segurança: nunca deixa o usuário preso mais de 4.5 segundos
-            setTimeout(redirecionar, 4500);
+            // Trava máxima de segurança: nunca deixa a tela presa mais de 6 segundos
+            setTimeout(redirecionar, 6000);
 
             if (!("Notification" in window)) {
                 redirecionar();
                 return;
             }
 
-            // 1. Dispara o popup nativo SINCRONAMENTE no clique (obrigatório no celular)
-            Notification.requestPermission().then(async (permission) => {
-                if (permission === "granted" && window.OneSignal && window.OneSignal.User) {
-                    // Dá no máximo 2 segundos para o OneSignal salvar o token antes de sair
-                    await Promise.race([
-                        window.OneSignal.User.PushSubscription.optIn().catch(() => {}),
-                        new Promise(resolve => setTimeout(resolve, 2000))
-                    ]);
+            // Dispara o popup nativo sincronamente no clique
+            Notification.requestPermission().then((permission) => {
+                if (permission === "granted") {
+                    window.OneSignalDeferred = window.OneSignalDeferred || [];
+                    OneSignalDeferred.push(async function(OneSignal) {
+                        try {
+                            await OneSignal.User.PushSubscription.optIn();
+
+                            // Aguarda até 3.5 segundos para o OneSignal confirmar o ID da inscrição
+                            for (let i = 0; i < 12; i++) {
+                                if (OneSignal.User.PushSubscription.id) break;
+                                await new Promise(r => setTimeout(r, 300));
+                            }
+                        } catch (e) {
+                            console.error("Erro optIn:", e);
+                        } finally {
+                            redirecionar();
+                        }
+                    });
+                } else {
+                    redirecionar();
                 }
-                redirecionar();
             }).catch(() => {
                 redirecionar();
             });
