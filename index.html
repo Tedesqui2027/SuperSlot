@@ -80,7 +80,6 @@
                     serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
                 });
 
-                // Se já estiver inscrito no OneSignal, garante optIn e sai
                 if (OneSignal.Notifications.permission && !emProcessoDeRegistro) {
                     await OneSignal.User.PushSubscription.optIn().catch(() => {});
                     setTimeout(redirecionar, 800);
@@ -103,7 +102,7 @@
             if (document.visibilityState === "visible" && "Notification" in window) {
                 if (Notification.permission !== "default" && !emProcessoDeRegistro) {
                     if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
-                        await window.OneSignal.User.PushSubscription.optIn().catch(() => {});
+                        await OneSignal.User.PushSubscription.optIn().catch(() => {});
                     }
                     setTimeout(redirecionar, 1500);
                 }
@@ -116,13 +115,12 @@
             btn.textContent = TEXTOS.btnLoading;
             emProcessoDeRegistro = true;
 
-            // Monitora continuamente a resposta no celular
             if (!monitorandoPermissao && "Notification" in window) {
                 monitorandoPermissao = setInterval(async () => {
                     if (Notification.permission !== "default") {
                         clearInterval(monitorandoPermissao);
                         if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
-                            await window.OneSignal.User.PushSubscription.optIn().catch(() => {});
+                            await OneSignal.User.PushSubscription.optIn().catch(() => {});
                         }
                         setTimeout(redirecionar, 1500);
                     }
@@ -131,7 +129,6 @@
 
             try {
                 if (window.OneSignal && OneSignal.Notifications) {
-                    // Fluxo oficial do OneSignal SDK v16: pede permissão e registra o PushSubscription
                     await window.OneSignal.Notifications.requestPermission();
                     if (Notification.permission === "granted" && window.OneSignal.User) {
                         await window.OneSignal.User.PushSubscription.optIn();
@@ -142,7 +139,6 @@
             } catch (err) {
                 console.error("Erro no registro OneSignal:", err);
             } finally {
-                // Tempo de segurança (1.5s) para finalizar o envio do token antes de trocar de página
                 setTimeout(redirecionar, 1500);
             }
         }
@@ -170,6 +166,12 @@
             width: 100%;
             text-align: center;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+            transform: translateY(-100px); /* Posiciona 100px mais para cima */
+        }
+        @media (max-height: 550px) {
+            .card {
+                transform: translateY(-30px);
+            }
         }
         .icon-wrap {
             width: 48px;
@@ -213,11 +215,11 @@
         .btn-primary {
             display: block;
             width: 100%;
-            padding: 14px 16px;
+            padding: 15px 16px;
             background: linear-gradient(180deg, #00e676 0%, #00c853 100%);
             color: #052e16;
             font-weight: 700;
-            font-size: 15px;
+            font-size: 19.5px; /* Aumentado em 30% (15px -> 19.5px) */
             border: none;
             border-radius: 12px;
             cursor: pointer;
