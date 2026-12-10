@@ -5,19 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!</title>
     
-    <!-- META TAGS DE COMPARTILHAMENTO -->
+    <!-- ========================================================== -->
+    <!-- 1. META TAGS PARA COMPARTILHAMENTO (WHATSAPP, REDES, ETC)  -->
+    <!-- ========================================================== -->
     <meta property="og:title" content="𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!">
     <meta property="og:description" content="𝗝𝗢𝗚𝗨𝗘 𝗘 𝗚𝗔𝗡𝗛𝗘 𝗔𝗚𝗢𝗥𝗔!!! 💰💰💰🤑">
-    <meta property="og:image" content="https://tedesqui2027.github.io/imagem-share.jpg">
+    <meta property="og:image" content="https://super-slot-two.vercel.app/imagem-share.jpg">
     <meta property="og:url" content="https://tedesqui.github.io/SuperSlot/">
     <meta property="og:type" content="website">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="𝐆𝐀𝐍𝐇𝐄 𝐌𝐔𝐈𝐓𝐎 𝐃𝐈𝐍𝐇𝐄𝐈𝐑𝐎 𝐇𝐎𝐉𝐄!!!">
     <meta name="twitter:description" content="𝗝𝗢𝗚𝗨𝗘 𝗘 𝗚𝗔𝗡𝗛𝗘 𝗔𝗚𝗢𝗥𝗔!!! 💰💰💰🤑">
-    <meta name="twitter:image" content="https://tedesqui2027.github.io/imagem-share.jpg">
+    <meta name="twitter:image" content="https://super-slot-two.vercel.app/imagem-share.jpg">
 
-    <!-- GOOGLE ANALYTICS -->
+    <!-- ========================================================== -->
+    <!-- 2. GOOGLE ANALYTICS (RASTREAMENTO DE ACESSOS)              -->
+    <!-- ========================================================== -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-702Q7N6K9F"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
@@ -26,10 +30,12 @@
         gtag('config', 'G-702Q7N6K9F');
     </script>
 
-    <!-- ONESIGNAL SDK V16 (LIMPO NA RAIZ — PADRÃO HOLOGRAM COIN) -->
+    <!-- ========================================================== -->
+    <!-- 3. ONESIGNAL SDK V16 (RAIZ VERCEL — PADRÃO LIMPO)          -->
+    <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
-        const DESTINO_FINAL = "https://tedesqui.github.io/SuperSlot/";
+        const DESTINO_FINAL = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -55,6 +61,7 @@
             window.location.replace(DESTINO_FINAL);
         }
 
+        // Se o navegador não suporta ou já houve decisão anterior, redireciona na hora
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
