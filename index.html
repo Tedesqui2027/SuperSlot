@@ -31,12 +31,12 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + REGISTRO SINCRONIZADO + REDIRECT    -->
+    <!-- 3. ONESIGNAL SDK V16 (CUSTOM CODE + SERVICE WORKER PATH)   -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL final do jogo
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -74,8 +74,8 @@
             try {
                 await OneSignal.init({
                     appId: ONESIGNAL_APP_ID,
-                    serviceWorkerParam: { scope: "/SuperSlot/" },
-                    serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
+                    serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js",
+                    serviceWorkerParam: { scope: "/SuperSlot/" }
                 });
                 sdkInicializado = true;
 
