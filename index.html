@@ -31,12 +31,12 @@
     </script>
 
     <!-- ========================================================== -->
-    <!-- 3. ONESIGNAL SDK V16 + REDIRECIONAMENTO MOBILE             -->
+    <!-- 3. ONESIGNAL SDK V16 + REGISTRO GARANTIDO + REDIRECT       -->
     <!-- ========================================================== -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         const ONESIGNAL_APP_ID = "eec583ee-d4b1-4e10-a665-a73ba7dce2c8";
-        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // ALTERE PARA O LINK DE DESTINO REAL!
+        const DESTINO_FINAL    = "https://tedesqui.github.io/SuperSlot/"; // URL da página final do jogo
 
         const userLang = (navigator.language || navigator.userLanguage || "en").toLowerCase();
         const isPT = userLang.startsWith("pt");
@@ -45,15 +45,18 @@
             title: "Deseja receber notificações?",
             subtitle: "Ative os avisos para acompanhar atualizações e novidades.",
             btnAllow: "Permitir notificações",
+            btnLoading: "Ativando...",
             btnSkip: "Agora não"
         } : {
             title: "Would you like to receive notifications?",
             subtitle: "Enable alerts to stay updated with the latest news.",
             btnAllow: "Allow notifications",
+            btnLoading: "Enabling...",
             btnSkip: "Not now"
         };
 
         let jaRedirecionou = false;
+        let emProcessoDeRegistro = false;
         let monitorandoPermissao = null;
 
         function redirecionar() {
@@ -63,25 +66,10 @@
             window.location.replace(DESTINO_FINAL);
         }
 
-        // Verifica imediatamente se já existe decisão salva
+        // Se o navegador não suporta ou o usuário já decidiu em uma visita anterior, redireciona direto
         if (!("Notification" in window) || Notification.permission !== "default") {
             redirecionar();
         }
-
-        // 1. Gatilho ao voltar da aba/popup de permissão no celular
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible" && "Notification" in window) {
-                if (Notification.permission !== "default") {
-                    setTimeout(redirecionar, 500);
-                }
-            }
-        });
-
-        window.addEventListener("focus", () => {
-            if ("Notification" in window && Notification.permission !== "default") {
-                setTimeout(redirecionar, 500);
-            }
-        });
 
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
@@ -92,45 +80,70 @@
                     serviceWorkerPath: "/SuperSlot/OneSignalSDKWorker.js"
                 });
 
-                if (OneSignal.Notifications.permission) {
-                    redirecionar();
+                // Se já estiver inscrito no OneSignal, garante optIn e sai
+                if (OneSignal.Notifications.permission && !emProcessoDeRegistro) {
+                    await OneSignal.User.PushSubscription.optIn().catch(() => {});
+                    setTimeout(redirecionar, 800);
                     return;
                 }
 
-                OneSignal.Notifications.addEventListener("permissionChange", function() {
-                    setTimeout(redirecionar, 500);
+                OneSignal.Notifications.addEventListener("permissionChange", async function(granted) {
+                    if (granted && OneSignal.User) {
+                        await OneSignal.User.PushSubscription.optIn().catch(() => {});
+                    }
+                    setTimeout(redirecionar, 1500);
                 });
             } catch (e) {
                 console.error("Erro ao iniciar OneSignal:", e);
             }
         });
 
+        // Gatilho ao voltar do popup/aba nativa no celular
+        document.addEventListener("visibilitychange", async () => {
+            if (document.visibilityState === "visible" && "Notification" in window) {
+                if (Notification.permission !== "default" && !emProcessoDeRegistro) {
+                    if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
+                        await window.OneSignal.User.PushSubscription.optIn().catch(() => {});
+                    }
+                    setTimeout(redirecionar, 1500);
+                }
+            }
+        });
+
         async function pedirManualmente() {
             const btn = document.getElementById("ui-allow");
             btn.disabled = true;
+            btn.textContent = TEXTOS.btnLoading;
+            emProcessoDeRegistro = true;
 
-            // 2. Monitora continuamente a mudança de status enquanto o popup/aba do celular está aberto
+            // Monitora continuamente a resposta no celular
             if (!monitorandoPermissao && "Notification" in window) {
-                monitorandoPermissao = setInterval(() => {
+                monitorandoPermissao = setInterval(async () => {
                     if (Notification.permission !== "default") {
                         clearInterval(monitorandoPermissao);
-                        setTimeout(redirecionar, 600);
+                        if (Notification.permission === "granted" && window.OneSignal && OneSignal.User) {
+                            await window.OneSignal.User.PushSubscription.optIn().catch(() => {});
+                        }
+                        setTimeout(redirecionar, 1500);
                     }
-                }, 300);
+                }, 350);
             }
 
             try {
-                if ("Notification" in window) {
-                    const permission = await Notification.requestPermission();
-                    if (permission === "granted" && window.OneSignal && OneSignal.User) {
-                        OneSignal.User.PushSubscription.optIn().catch(() => {});
+                if (window.OneSignal && OneSignal.Notifications) {
+                    // Fluxo oficial do OneSignal SDK v16: pede permissão e registra o PushSubscription
+                    await window.OneSignal.Notifications.requestPermission();
+                    if (Notification.permission === "granted" && window.OneSignal.User) {
+                        await window.OneSignal.User.PushSubscription.optIn();
                     }
+                } else if ("Notification" in window) {
+                    await Notification.requestPermission();
                 }
             } catch (err) {
-                console.error("Erro na permissão:", err);
+                console.error("Erro no registro OneSignal:", err);
             } finally {
-                // 3. Garante o redirecionamento logo após a resposta da Promise
-                setTimeout(redirecionar, 600);
+                // Tempo de segurança (1.5s) para finalizar o envio do token antes de trocar de página
+                setTimeout(redirecionar, 1500);
             }
         }
     </script>
@@ -215,7 +228,7 @@
             filter: brightness(1.08);
         }
         .btn-primary:disabled {
-            opacity: 0.7;
+            opacity: 0.75;
             animation: none;
             cursor: wait;
         }
